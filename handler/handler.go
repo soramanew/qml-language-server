@@ -336,7 +336,9 @@ func (h *Handler) reparse(uri lsp.DocumentURI, text string) {
 type diagProducer struct {
 	source  string
 	timeout time.Duration
-	check   func(ctx context.Context) []lsp.Diagnostic
+	// check's error is a checker that failed to run, which only the batch
+	// check acts on.
+	check func(ctx context.Context) ([]lsp.Diagnostic, error)
 }
 
 // diagProducers returns the checkers available for path/source. The
@@ -349,11 +351,12 @@ func (h *Handler) diagProducers(uri lsp.DocumentURI, path, source string) []diag
 		producers = append(producers, diagProducer{
 			source:  diagSourceQmllint,
 			timeout: qmllintTimeout,
-			check: func(ctx context.Context) []lsp.Diagnostic {
+			check: func(ctx context.Context) ([]lsp.Diagnostic, error) {
 				// Tree-sitter rides along rather than publishing on its own:
 				// collectDiagnostics is a no-op, so an eager publish would
 				// put an empty list on the wire for nothing.
-				return append(h.getDiagnostics(uri), h.qmllint.Lint(ctx, path, source, importPaths)...)
+				diags, err := h.qmllint.Lint(ctx, path, source, importPaths)
+				return append(h.getDiagnostics(uri), diags...), err
 			},
 		})
 	}
@@ -363,16 +366,16 @@ func (h *Handler) diagProducers(uri lsp.DocumentURI, path, source string) []diag
 		producers = append(producers, diagProducer{
 			source:  diagSourceConventions,
 			timeout: conventionsCheckTimeout,
-			check: func(ctx context.Context) []lsp.Diagnostic {
-				return h.conventions.Check(ctx, source)
+			check: func(ctx context.Context) ([]lsp.Diagnostic, error) {
+				return h.conventions.Check(ctx, source), nil
 			},
 		})
 	} else if h.parser != nil {
 		producers = append(producers, diagProducer{
 			source:  diagSourceConventions,
 			timeout: conventionsCheckTimeout,
-			check: func(context.Context) []lsp.Diagnostic {
-				return violationDiagnostics(h.conventionViolations(path, source))
+			check: func(context.Context) ([]lsp.Diagnostic, error) {
+				return violationDiagnostics(h.conventionViolations(path, source)), nil
 			},
 		})
 	}
@@ -380,8 +383,8 @@ func (h *Handler) diagProducers(uri lsp.DocumentURI, path, source string) []diag
 		producers = append(producers, diagProducer{
 			source:  diagSourceTrsCheck,
 			timeout: trsCheckTimeout,
-			check: func(ctx context.Context) []lsp.Diagnostic {
-				return h.trscheck.Check(ctx, path, source)
+			check: func(ctx context.Context) ([]lsp.Diagnostic, error) {
+				return h.trscheck.Check(ctx, path, source), nil
 			},
 		})
 	}
@@ -422,7 +425,7 @@ func (h *Handler) startDiagnostics(uri lsp.DocumentURI) {
 			defer wg.Done()
 			checkCtx, checkCancel := context.WithTimeout(ctx, p.timeout)
 			defer checkCancel()
-			diags := p.check(checkCtx)
+			diags, _ := p.check(checkCtx)
 			// If the user edited meanwhile, DidChange cancelled this round
 			// and a newer one owns the display — don't overwrite it with
 			// results for the previous text.

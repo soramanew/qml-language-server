@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -106,9 +108,11 @@ func detectQmllintBinary() string {
 // diagnostic, and its key in the handler's per-source diagnostic cache.
 const diagSourceQmllint = "qmllint"
 
-func (r *qmllintRunner) Lint(ctx context.Context, path, source string, importPaths []string) []lsp.Diagnostic {
+// A crash, an empty report or one that isn't JSON comes back as an error;
+// the editor shrugs those off, `lexim check` must not read them as a pass.
+func (r *qmllintRunner) Lint(ctx context.Context, path, source string, importPaths []string) ([]lsp.Diagnostic, error) {
 	if r == nil || r.binary == "" || path == "" {
-		return nil
+		return nil, nil
 	}
 	lintPath, cleanup := stageLintBuffer(path, source)
 	defer cleanup()
@@ -126,25 +130,32 @@ func (r *qmllintRunner) Lint(ctx context.Context, path, source string, importPat
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	_ = cmd.Run()
+	runErr := cmd.Run()
 	if ctx.Err() != nil {
-		return nil
+		return nil, ctx.Err()
 	}
 	out := bytes.TrimSpace(stdout.Bytes())
 	if len(out) == 0 {
 		if r.logger != nil {
 			r.logger.Debug("qmllint produced no output", "stderr", stderr.String())
 		}
-		return nil
+		reason := "qmllint produced no report"
+		if runErr != nil {
+			reason += ": " + runErr.Error()
+		}
+		if detail := strings.TrimSpace(stderr.String()); detail != "" {
+			reason += ": " + detail
+		}
+		return nil, errors.New(reason)
 	}
 	var report qmllintReport
 	if err := json.Unmarshal(out, &report); err != nil {
 		if r.logger != nil {
 			r.logger.Debug("qmllint output not JSON (Qt5 binary?)", "err", err)
 		}
-		return nil
+		return nil, fmt.Errorf("qmllint report is not JSON: %w", err)
 	}
-	return diagnosticsFromReport(&report)
+	return diagnosticsFromReport(&report), nil
 }
 
 // stageLintBuffer writes source to a hidden temp file next to path so qmllint
