@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/owenrumney/go-lsp/lsp"
@@ -176,11 +177,17 @@ func stageLintBuffer(path, source string) (string, func()) {
 // at runtime.
 const suppressedLintMessage = "PostReloadHook was not found. Did you add all imports and dependencies?"
 
+var suppressedLintPattern = regexp.MustCompile(`^Type ([A-Z][a-zA-Z0-9]*)? not declared as singleton in qmldir but using pragma Singleton$`)
+
+func suppressedLint(message string) bool {
+	return message == suppressedLintMessage || suppressedLintPattern.MatchString(message)
+}
+
 func diagnosticsFromReport(report *qmllintReport) []lsp.Diagnostic {
 	var diags []lsp.Diagnostic
 	for _, f := range report.Files {
 		for _, w := range f.Warnings {
-			if w.Message == suppressedLintMessage {
+			if suppressedLint(w.Message) {
 				continue
 			}
 			diags = append(diags, warningToDiagnostic(w))

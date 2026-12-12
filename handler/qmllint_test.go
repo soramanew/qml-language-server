@@ -114,10 +114,12 @@ func TestDiagnosticsFromReportParsesMultipleWarnings(t *testing.T) {
 func TestDiagnosticsFromReportDropsSuppressedMessage(t *testing.T) {
 	report := qmllintReport{Files: []qmllintFileReport{{Warnings: []qmllintWarning{
 		{Message: suppressedLintMessage, Type: "warning", ID: "import"},
+		{Message: "Type Colours not declared as singleton in qmldir but using pragma Singleton", Type: "warning", ID: "import"},
+		{Message: "Type  not declared as singleton in qmldir but using pragma Singleton", Type: "warning", ID: "import"},
 		{Message: "Foo was not found. Did you add all imports and dependencies?", Type: "warning", ID: "import"},
 	}}}}
 	diags := diagnosticsFromReport(&report)
-	if len(diags) != 1 || diags[0].Message == suppressedLintMessage {
+	if len(diags) != 1 || suppressedLint(diags[0].Message) {
 		t.Fatalf("expected only the unsuppressed warning, got %+v", diags)
 	}
 }
