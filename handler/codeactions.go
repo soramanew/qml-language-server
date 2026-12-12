@@ -40,6 +40,7 @@ func (h *Handler) CodeAction(_ context.Context, params *lsp.CodeActionParams) ([
 		}
 		return true
 	})
+	actions = append(actions, conventionActions(uri, h.fixableViolations(uriToPath(uri), doc), params.Range)...)
 	return actions, nil
 }
 

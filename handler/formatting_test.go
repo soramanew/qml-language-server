@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	"github.com/owenrumney/go-lsp/lsp"
@@ -52,6 +53,24 @@ func TestFormattingRunsQmlformatWhenAvailable(t *testing.T) {
 	}
 	if edits[0].Range.Start.Line != 0 || edits[0].Range.Start.Character != 0 {
 		t.Errorf("edit must start at (0,0), got %+v", edits[0].Range.Start)
+	}
+}
+
+// Formatting carries the conventions fixes, bar the import rewrite, which
+// stays an organize-imports action.
+func TestFormattingAppliesConventionFixesExceptImports(t *testing.T) {
+	uri := pathToURI(filepath.Join(t.TempDir(), "Foo.qml"))
+	h := newTestHandler(t, uri, "\nimport QtQml\nimport QtQuick\nItem {\n\n    id: a\n    width: 1\n\n}\n")
+	h.qmlformat = nil
+	edits, err := h.Formatting(context.Background(), &lsp.DocumentFormattingParams{
+		TextDocument: lsp.TextDocumentIdentifier{URI: uri},
+	})
+	if err != nil {
+		t.Fatalf("Formatting: %v", err)
+	}
+	want := "import QtQml\nimport QtQuick\nItem {\n    id: a\n\n    width: 1\n}\n"
+	if len(edits) != 1 || edits[0].NewText != want {
+		t.Errorf("edits = %+v, want one edit with %q", edits, want)
 	}
 }
 

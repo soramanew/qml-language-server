@@ -201,8 +201,8 @@ func (h *Handler) Initialize(_ context.Context, params *lsp.InitializeParams) (*
 			},
 			FoldingRangeProvider:            boolPtr(true),
 			WorkspaceSymbolProvider:         boolPtr(true),
-			DocumentFormattingProvider:      boolPtrIf(h.qmlformat != nil),
-			DocumentRangeFormattingProvider: boolPtrIf(h.qmlformat != nil),
+			DocumentFormattingProvider:      boolPtrIf(h.qmlformat != nil || h.parser != nil),
+			DocumentRangeFormattingProvider: boolPtrIf(h.qmlformat != nil || h.parser != nil),
 			DocumentLinkProvider:            &lsp.DocumentLinkOptions{},
 		},
 		ServerInfo: &lsp.ServerInfo{
@@ -357,12 +357,22 @@ func (h *Handler) diagProducers(uri lsp.DocumentURI, path, source string) []diag
 			},
 		})
 	}
+	// A project's own conventions script outranks the built-in check: its
+	// rules are the project's, and running both would report twice.
 	if h.conventions.findScript() != "" {
 		producers = append(producers, diagProducer{
 			source:  diagSourceConventions,
 			timeout: conventionsCheckTimeout,
 			check: func(ctx context.Context) []lsp.Diagnostic {
 				return h.conventions.Check(ctx, source)
+			},
+		})
+	} else if h.parser != nil {
+		producers = append(producers, diagProducer{
+			source:  diagSourceConventions,
+			timeout: conventionsCheckTimeout,
+			check: func(context.Context) []lsp.Diagnostic {
+				return violationDiagnostics(h.conventionViolations(path, source))
 			},
 		})
 	}

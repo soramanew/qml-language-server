@@ -57,6 +57,17 @@ func (p *QMLParser) Parse(uri lsp.DocumentURI, content string) *gotreesitter.Tre
 	return tree
 }
 
+// ParseDetached parses content without touching the per-URI tree cache.
+func (p *QMLParser) ParseDetached(content []byte) *gotreesitter.Tree {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	tree, err := p.parser.Parse(content)
+	if err != nil {
+		return nil
+	}
+	return tree
+}
+
 func (p *QMLParser) Invalidate(uri lsp.DocumentURI) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

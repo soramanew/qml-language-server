@@ -100,6 +100,50 @@ For a modern completion experience with fuzzy matching and snippets, use [blink.
 }
 ```
 
+## Coding Conventions
+
+Every QML file is checked against the
+[Qt QML coding conventions](https://doc.qt.io/qt-6/qml-codingconventions.html)
+and violations show up as `qml-conventions` warnings:
+
+| Rule                        | Checks                                        |
+| --------------------------- | --------------------------------------------- |
+| `leading-blank-line`        | No blank lines at the start of the file       |
+| `file-structure`            | Pragmas, blank line, imports, blank line      |
+| `import-order`              | Module imports in order                       |
+| `section-order`             | id, properties, signals, functions, bindings, |
+|                             | child objects, inline components              |
+| `missing-section-separator` | Blank line where the section changes          |
+| `blank-after-open-brace`    | No blank line right after `{`                 |
+| `blank-before-close-brace`  | No blank line right before `}`                |
+
+Everything except `section-order` has a quick fix, and formatting the
+document applies them all, except for the import block (`file-structure` and
+`import-order`). That one is offered as `source.organizeImports`. All fixes
+together are also available as `source.fixAll`.
+
+Imports are expected with `QtQuick` modules first, other `Qt*` modules
+next, then everything else. Within each of those, less nested modules come
+first (`Quickshell` before `Caelestia.Config`), then alphabetical order (byte
+order, so capitalised modules come first). Path imports such as `import "widgets"` are left where
+they are. To use another order, put a `.qmlconventions.ini` in the project
+root (it is looked up from the file's directory upward):
+
+```ini
+importOrder=QtQuick,Qt*,Quickshell,qs.config,qs
+```
+
+Imports are grouped in the listed order and sorted the same way within a
+group. An entry matches a module and its submodules (`QtQuick` covers
+`QtQuick.Controls`), or any module with that prefix when it ends in `*`. The
+longest match wins, unlisted modules go last, and a bare `*` entry places
+them elsewhere. The list replaces the default order entirely, so `QtQuick`
+and `Qt*` lead only if it says so.
+
+A project that ships `scripts/qml-lint-conventions.py` is checked by that
+script instead. The two brace rules keep their quick fix there, since the
+script reports them but cannot fix them.
+
 ## Development
 
 ```bash
