@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -172,7 +173,7 @@ func checkConventions(root *gotreesitter.Node, lang *gotreesitter.Language, cont
 		eol:     "\n",
 		cfg:     cfg,
 	}
-	if strings.Contains(string(content), "\r\n") {
+	if bytes.Contains(content, []byte("\r\n")) {
 		c.eol = "\r\n"
 	}
 	c.checkLeadingBlank()
