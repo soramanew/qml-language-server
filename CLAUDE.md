@@ -56,6 +56,9 @@ Tree-sitter-derived diagnostics are disabled (`collectDiagnostics` is a no-op); 
 
 `startDiagnostics` runs every available producer concurrently under one cancellable `diagnosticRun` per URI, so the slow tool never delays the fast one's findings; `scheduleDiagnostics` is the debounced form and `cancelDiagnostics` kills a pending or in-flight round. A cancelled round leaves the cache alone on purpose — stale-but-present beats blanking the editor until the next round lands.
 
+### Batch check (`lexim check`)
+`main.go` routes `lexim check [paths...]` to `Handler.Check` (`handler/check.go`), the CI entry point. `qmlFiles` expands the paths: an explicit file is taken as given, a directory contributes what `git ls-files --cached --others --exclude-standard` lists in it (so gitignored build output stays out), falling back to a plain walk outside a repository or without git; hidden entries are skipped either way, which also keeps a live editor's `.qmllsbuf-*` scratch files out. It reads each file from disk and runs it through `diagProducers` — the same producers, timeouts and script-vs-built-in precedence as an editor round, so the two cannot drift. The workspace roots are the working directory followed by each directory argument, so the project scripts are found from either. An empty file list is an error (exit 2), for the same reason as a missing qmllint. Nothing touches the LSP server or the diagnostic cache. A missing qmllint or a producer that times out is an error (exit 2), not an empty result, since silence would read as a pass. Exit 1 on any finding regardless of severity.
+
 ### Completion
 Completion is delegated wholesale to Qt's `qmlls`. We never generate completion items in-process — no keyword lists, no property catalogs, no id-scope walking. Adding anything to `completion.go` beyond "ask qmlls" is a regression.
 

@@ -2,16 +2,76 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log"
 	"os"
 
 	"lexim/handler"
 )
 
+// version is set at build time with -ldflags "-X main.version=...".
+var version = "dev"
+
+const usage = `Usage: lexim [command]
+
+Commands:
+  (none)            Run the language server over stdio
+  check [paths...]  Lint the QML files under paths (default: .)
+  version           Print the version
+  help              Print this help
+`
+
 func main() {
+	if len(os.Args) < 2 {
+		serve()
+		return
+	}
+	switch os.Args[1] {
+	case "check":
+		os.Exit(check(os.Args[2:]))
+	case "version", "--version":
+		fmt.Println("lexim", version)
+	case "help", "--help", "-h":
+		printUsage(os.Stdout)
+	default:
+		fmt.Fprintf(os.Stderr, "lexim: unknown command %q\n\n", os.Args[1])
+		printUsage(os.Stderr)
+		os.Exit(1)
+	}
+}
+
+func printUsage(w io.Writer) {
+	_, _ = fmt.Fprint(w, usage)
+}
+
+func serve() {
 	h := handler.New(nil)
 	if err := h.Serve(context.Background()); err != nil {
 		log.Fatalln(err)
 	}
 	os.Exit(0)
+}
+
+// check lints paths (the working directory by default) and returns the exit
+// status: 0 clean, 1 findings, 2 the check itself failed.
+func check(paths []string) int {
+	root, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "lexim:", err)
+		return 2
+	}
+	if len(paths) == 0 {
+		paths = []string{"."}
+	}
+	findings, err := handler.New(nil).Check(context.Background(), root, paths, os.Stdout)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "lexim:", err)
+		return 2
+	}
+	if findings > 0 {
+		fmt.Fprintf(os.Stderr, "lexim: %d finding(s)\n", findings)
+		return 1
+	}
+	return 0
 }

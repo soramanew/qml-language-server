@@ -144,6 +144,41 @@ A project that ships `scripts/qml-lint-conventions.py` is checked by that
 script instead. The two brace rules keep their quick fix there, since the
 script reports them but cannot fix them.
 
+## Command Line and CI
+
+`lexim check [paths...]` runs the same checks as the editor (qmllint, the
+conventions check and the project's translation script) over every `*.qml`
+file under the given paths, or the working directory when none are given.
+Inside a git repository, files git ignores (a `build/` directory, say) are
+left out, unless named explicitly. Hidden directories are always skipped.
+
+```bash
+lexim check            # the whole project
+lexim check ui Main.qml
+```
+
+Findings are printed one per line (wrapped here):
+
+```
+ui/Bar.qml:4:1: warning: no blank line expected after opening brace
+  [qml-conventions/blank-after-open-brace]
+```
+
+| Exit status | Meaning                                     |
+| ----------- | ------------------------------------------- |
+| 0           | No findings                                 |
+| 1           | At least one finding, of any severity       |
+| 2           | The check could not run (no qmllint, etc.)  |
+
+The project's `scripts/` are looked up in the working directory, then in
+each directory given. Finding no QML files at all is an error.
+`qmllint` is required: without Qt's tooling on the runner the check exits
+with status 2 rather than passing unchecked.
+
+`lexim version` prints the version and `lexim help` lists the commands. With
+no command, `lexim` runs the language server; an unknown command prints the
+help and exits with status 1.
+
 ## Development
 
 ```bash
