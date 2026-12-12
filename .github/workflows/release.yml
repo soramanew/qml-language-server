@@ -44,7 +44,7 @@ jobs:
           if [ "$GOOS" = "windows" ]; then
             EXTENSION=".exe"
           fi
-          NAME="qml-language-server-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}${EXTENSION}"
+          NAME="lexim-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}${EXTENSION}"
           go build -ldflags="-s -w" -o "${NAME}" .
 
       - name: Create ZIP archive
@@ -55,14 +55,14 @@ jobs:
           if [ "${{ matrix.os }}" = "windows" ]; then
             EXTENSION=".exe"
           fi
-          BASE="qml-language-server-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}"
+          BASE="lexim-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}"
           zip "${BASE}.zip" "${BASE}${EXTENSION}"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.os }}-${{ matrix.arch }}
-          path: qml-language-server-*.zip
+          path: lexim-*.zip
           if-no-files-found: error
           retention-days: 1
 
@@ -83,7 +83,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           token: ${{ secrets.RELEASE_PAT }}
-          files: dist/qml-language-server-*.zip
+          files: dist/lexim-*.zip
           draft: false
           fail_on_unmatched_files: true
           prerelease: ${{ contains(github.ref, 'alpha') || contains(github.ref, 'beta') || contains(github.ref, 'rc') }}

@@ -42,7 +42,7 @@ jobs:
         run: go test -v -race ./...
 
       - name: Build
-        run: go build -o qml-language-server .
+        run: go build -o lexim .
 
   lint:
     name: Lint

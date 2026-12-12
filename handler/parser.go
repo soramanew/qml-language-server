@@ -5,7 +5,7 @@ import (
 
 	"github.com/odvcencio/gotreesitter"
 	"github.com/owenrumney/go-lsp/lsp"
-	qmlgrammars "qml-language-server/grammars"
+	qmlgrammars "lexim/grammars"
 )
 
 type QMLParser struct {

@@ -8,7 +8,7 @@ A Go-based Language Server Protocol implementation for QML (Qt Meta-Object Langu
 
 ## Commands
 
-- `make build` — compile to `./qml-language-server` with version ldflags
+- `make build` — compile to `./lexim` with version ldflags
 - `make test` / `go test -v -race ./...` — full test suite
 - `go test -v -run TestName ./handler` — run a single test
 - `make lint` — `golangci-lint run ./...`

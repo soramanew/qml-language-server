@@ -1,4 +1,4 @@
-# QML Language Server
+# lexim
 
 A Go-based Language Server for QML (Qt Meta-Object Language) that provides intelligent code editing features.
 
@@ -17,8 +17,8 @@ This is a fork of [cushycush/qml-language-server](https://github.com/cushycush/q
 Requires Go 1.26.1+.
 
 ```bash
-git clone https://github.com/soramanew/qml-language-server.git
-cd qml-language-server
+git clone https://github.com/soramanew/lexim.git
+cd lexim
 make build
 ```
 
@@ -35,7 +35,7 @@ make build
 {
   "languageServers": {
     "qml": {
-      "command": "qml-language-server",
+      "command": "lexim",
       "filetypes": ["qml"]
     }
   }
@@ -48,7 +48,7 @@ For Neovim 0.11+, use the built-in LSP configuration:
 
 ```lua
 vim.lsp.config.qml = {
-  name = "qml-language-server",
+  name = "lexim",
   filetypes = { "qml" },
   root_dir = function(fname)
     local root_patterns = { '.git', '.qml', 'qmldir' }
@@ -60,7 +60,7 @@ vim.lsp.config.qml = {
     end
     return vim.fs.dirname(fname)
   end,
-  cmd = { "qml-language-server" },
+  cmd = { "lexim" },
 }
 
 vim.lsp.enable("qml")
@@ -72,7 +72,7 @@ For Neovim 0.10 and earlier, use `lspconfig`:
 local lspconfig = require('lspconfig')
 
 lspconfig.qmlls.setup {
-  cmd = { "qml-language-server" },
+  cmd = { "lexim" },
   filetypes = { "qml" },
   root_dir = function(fname)
     return lspconfig.util.find_git_roots(fname) or lspconfig.util.find_root({ '*.qml' }, fname)
