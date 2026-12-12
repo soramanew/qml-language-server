@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -138,7 +139,14 @@ func (r *qmllintRunner) Lint(ctx context.Context, path, source string, importPat
 		if r.logger != nil {
 			r.logger.Debug("qmllint produced no output", "stderr", stderr.String())
 		}
-		return nil, fmt.Errorf("qmllint produced no report (%v): %s", runErr, bytes.TrimSpace(stderr.Bytes()))
+		reason := "qmllint produced no report"
+		if runErr != nil {
+			reason += ": " + runErr.Error()
+		}
+		if detail := strings.TrimSpace(stderr.String()); detail != "" {
+			reason += ": " + detail
+		}
+		return nil, errors.New(reason)
 	}
 	var report qmllintReport
 	if err := json.Unmarshal(out, &report); err != nil {
