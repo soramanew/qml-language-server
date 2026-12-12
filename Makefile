@@ -1,4 +1,4 @@
-.PHONY: build test lint clean docker docker-run gen-grammar
+.PHONY: build test lint clean gen-grammar
 
 BINARY_NAME=lexim
 VERSION=$(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
@@ -23,15 +23,6 @@ clean:
 	rm -f $(BINARY_NAME)
 	rm -f $(BINARY_NAME)-*
 
-docker:
-	docker build -t $(BINARY_NAME):latest .
-
-docker-run:
-	docker run --rm -it $(BINARY_NAME):latest
-
-docker-push:
-	docker push $(BINARY_NAME):latest
-
 install: build
 	mkdir -p ~/.local/bin
 	cp $(BINARY_NAME) ~/.local/bin/
@@ -47,7 +38,5 @@ help:
 	@echo "  test        - Run tests"
 	@echo "  lint        - Run linter"
 	@echo "  clean       - Remove built files"
-	@echo "  docker      - Build Docker image"
-	@echo "  docker-run  - Run Docker container"
 	@echo "  install     - Install to ~/.local/bin"
 	@echo "  coverage    - Generate coverage report"
