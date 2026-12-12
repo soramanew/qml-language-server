@@ -75,9 +75,9 @@ func (r *qmlformatRunner) Format(ctx context.Context, text string) (string, erro
 		return "", err
 	}
 	tmpPath := f.Name()
-	defer os.Remove(tmpPath)
+	defer func() { _ = os.Remove(tmpPath) }()
 	if _, err := f.WriteString(text); err != nil {
-		f.Close()
+		_ = f.Close()
 		return "", err
 	}
 	if err := f.Close(); err != nil {

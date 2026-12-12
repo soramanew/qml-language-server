@@ -161,15 +161,15 @@ func stageLintBuffer(path, source string) (string, func()) {
 	}
 	tmp := f.Name()
 	if _, err := f.WriteString(source); err != nil {
-		f.Close()
-		os.Remove(tmp)
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return path, func() {}
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp)
 		return path, func() {}
 	}
-	return tmp, func() { os.Remove(tmp) }
+	return tmp, func() { _ = os.Remove(tmp) }
 }
 
 // qmllint cannot resolve Quickshell's PostReloadHook even though it loads fine

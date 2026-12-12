@@ -111,31 +111,6 @@ func lookupSymbol(label string) (QMLSymbol, bool) {
 	return s, ok
 }
 
-func symbolsByCategory(cats ...string) []QMLSymbol {
-	want := make(map[string]struct{}, len(cats))
-	for _, c := range cats {
-		want[c] = struct{}{}
-	}
-	registryMu.RLock()
-	defer registryMu.RUnlock()
-	out := make([]QMLSymbol, 0, len(symbolRegistry))
-	for _, s := range symbolRegistry {
-		if _, ok := want[s.Category]; ok {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-func completionItemsByCategory(cats ...string) []lsp.CompletionItem {
-	syms := symbolsByCategory(cats...)
-	items := make([]lsp.CompletionItem, 0, len(syms))
-	for _, s := range syms {
-		items = append(items, s.CompletionItem())
-	}
-	return items
-}
-
 // init registers the registry entries that are *not* QML types or
 // type-specific properties: QML syntax keywords, JavaScript/Qt global
 // objects, and Quickshell boilerplate snippets. Everything else — types,
