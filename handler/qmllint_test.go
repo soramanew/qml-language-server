@@ -111,6 +111,17 @@ func TestDiagnosticsFromReportParsesMultipleWarnings(t *testing.T) {
 	}
 }
 
+func TestDiagnosticsFromReportDropsSuppressedMessage(t *testing.T) {
+	report := qmllintReport{Files: []qmllintFileReport{{Warnings: []qmllintWarning{
+		{Message: suppressedLintMessage, Type: "warning", ID: "import"},
+		{Message: "Foo was not found. Did you add all imports and dependencies?", Type: "warning", ID: "import"},
+	}}}}
+	diags := diagnosticsFromReport(&report)
+	if len(diags) != 1 || diags[0].Message == suppressedLintMessage {
+		t.Fatalf("expected only the unsuppressed warning, got %+v", diags)
+	}
+}
+
 func TestDiagnosticsFromReportHandlesNoFiles(t *testing.T) {
 	if got := diagnosticsFromReport(&qmllintReport{}); got != nil {
 		t.Errorf("empty report produced %d diagnostics, want nil", len(got))
