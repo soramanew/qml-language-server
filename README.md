@@ -121,9 +121,10 @@ Everything except `section-order` has a quick fix. The import block is also
 offered as `source.organizeImports`, and all fixes together as
 `source.fixAll`, so an editor can apply them on save.
 
-Imports are expected with less nested modules first (`Quickshell` before
-`QtQuick.Controls`), then in alphabetical order (byte order, so capitalised
-modules come first). Path imports such as `import "widgets"` are left where
+Imports are expected with `QtQuick` modules first, other `Qt*` modules
+next, then everything else. Within each of those, less nested modules come
+first (`Quickshell` before `Caelestia.Config`), then alphabetical order (byte
+order, so capitalised modules come first). Path imports such as `import "widgets"` are left where
 they are. To use another order, put a `.qmlconventions.ini` in the project
 root (it is looked up from the file's directory upward):
 
@@ -135,10 +136,11 @@ Imports are grouped in the listed order and sorted the same way within a
 group. An entry matches a module and its submodules (`QtQuick` covers
 `QtQuick.Controls`), or any module with that prefix when it ends in `*`. The
 longest match wins, unlisted modules go last, and a bare `*` entry places
-them elsewhere.
+them elsewhere. `QtQuick` and `Qt*` still lead unless the list places them.
 
 A project that ships `scripts/qml-lint-conventions.py` is checked by that
-script instead.
+script instead. The two brace rules keep their quick fix there, since the
+script reports them but cannot fix them.
 
 ## Development
 

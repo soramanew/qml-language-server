@@ -19,7 +19,7 @@ const conventionsConfigName = ".qmlconventions.ini"
 // conventionsConfig is the parsed .qmlconventions.ini.
 type conventionsConfig struct {
 	// importOrder lists module patterns in the order their imports should
-	// appear. Empty means plain alphabetical.
+	// appear.
 	importOrder []string
 }
 
@@ -55,14 +55,31 @@ func parseConventionsConfig(text string) conventionsConfig {
 	return cfg
 }
 
-// importGroup is the index of the importOrder pattern that best matches
-// module; unmatched modules sort after every listed group. A pattern matches
-// the module itself and its submodules (`QtQuick` covers `QtQuick.Controls`),
-// or any module with that prefix when it ends in `*`. The longest match wins,
-// so `qs.config` beats `qs` and a bare `*` places everything unlisted.
+// defaultImportOrder leads every file unless importOrder places these
+// modules itself.
+var defaultImportOrder = []string{"QtQuick", "Qt*"}
+
+// importGroup ranks module by the importOrder pattern that best matches it.
+// Modules importOrder leaves out fall back to defaultImportOrder, ahead of
+// every listed group, and anything still unmatched sorts last.
 func (c conventionsConfig) importGroup(module string) int {
-	group, matched := len(c.importOrder), -1
-	for i, pattern := range c.importOrder {
+	if group, ok := matchImportOrder(c.importOrder, module); ok {
+		return group
+	}
+	if group, ok := matchImportOrder(defaultImportOrder, module); ok {
+		return group - len(defaultImportOrder)
+	}
+	return len(c.importOrder)
+}
+
+// matchImportOrder returns the index of the pattern that best matches module.
+// A pattern matches the module itself and its submodules (`QtQuick` covers
+// `QtQuick.Controls`), or any module with that prefix when it ends in `*`.
+// The longest match wins, so `qs.config` beats `qs` and a bare `*` takes
+// everything unlisted.
+func matchImportOrder(patterns []string, module string) (int, bool) {
+	group, matched := 0, -1
+	for i, pattern := range patterns {
 		prefix, wildcard := strings.CutSuffix(pattern, "*")
 		rest, ok := strings.CutPrefix(module, prefix)
 		if !ok || len(prefix) <= matched {
@@ -72,7 +89,7 @@ func (c conventionsConfig) importGroup(module string) int {
 			group, matched = i, len(prefix)
 		}
 	}
-	return group
+	return group, matched >= 0
 }
 
 // compareImports orders two module names: by configured group, then less

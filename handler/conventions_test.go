@@ -147,7 +147,7 @@ func TestConventionsRules(t *testing.T) {
 		},
 		{
 			name:   "blank within imports",
-			source: "import QtQml\n\nimport QtQuick\n\nItem {}\n",
+			source: "import Alpha\n\nimport Beta\n\nItem {}\n",
 			want:   []string{"2 file-structure: no blank lines expected within imports"},
 		},
 		{
@@ -166,11 +166,17 @@ func TestConventionsRules(t *testing.T) {
 			want:   []string{"2 file-structure: blank line expected between imports and content"},
 		},
 		{
-			name:   "imports out of alphabetical order",
-			source: "import QtQuick.Controls\nimport QtQuick\nimport \"b\"\nimport Caelestia\n\nItem {}\n",
+			name:   "QtQuick, then Qt modules, then alphabetical",
+			source: "import QtQuick\nimport QtQuick.Controls\nimport QtCore\nimport Qt.labs.platform\nimport Caelestia\nimport Quickshell\nimport qs\n\nItem {}\n",
+		},
+		{
+			name:   "imports out of order",
+			source: "import Zebra\nimport \"b\"\nimport Caelestia\nimport QtCore\nimport QtQuick.Controls\nimport QtQuick\n\nItem {}\n",
 			want: []string{
-				"2 import-order: 'QtQuick' should appear before 'QtQuick.Controls'",
-				"4 import-order: 'Caelestia' should appear before 'QtQuick'",
+				"3 import-order: 'Caelestia' should appear before 'Zebra'",
+				"4 import-order: 'QtCore' should appear before 'Caelestia'",
+				"5 import-order: 'QtQuick.Controls' should appear before 'QtCore'",
+				"6 import-order: 'QtQuick' should appear before 'QtQuick.Controls'",
 			},
 		},
 		{
@@ -259,6 +265,21 @@ func TestConventionsCustomImportOrder(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestConventionsQtLeadsUnlessConfigPlacesIt(t *testing.T) {
+	source := "import QtQuick\nimport QtCore\nimport qs.utils\nimport Zebra\n\nItem {}\n"
+	if got := summarize(checkSource(t, source, conventionsConfig{importOrder: []string{"qs"}})); len(got) != 0 {
+		t.Errorf("Qt modules lost their lead:\n%s", strings.Join(got, "\n"))
+	}
+	got := summarize(checkSource(t, source, conventionsConfig{importOrder: []string{"qs", "Qt*"}}))
+	want := []string{
+		"2 import-order: 'QtCore' should appear before 'QtQuick'",
+		"3 import-order: 'qs.utils' should appear before 'QtCore'",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
@@ -366,7 +387,7 @@ func TestConventionsFixAllEditsAreDisjoint(t *testing.T) {
 }
 
 func TestConventionsHeaderWithCommentIsNotRewritten(t *testing.T) {
-	violations := checkSource(t, "import QtQuick // Needed.\nimport QtQml\n\nItem {}\n", conventionsConfig{})
+	violations := checkSource(t, "import QtQml // Needed.\nimport QtQuick\n\nItem {}\n", conventionsConfig{})
 	if len(violations) != 1 || violations[0].rule != ruleImportOrder {
 		t.Fatalf("violations = %v, want one import-order", summarize(violations))
 	}
@@ -407,7 +428,7 @@ func TestConventionsProducerBuiltInUnlessProjectShipsScript(t *testing.T) {
 
 func TestCodeActionOffersConventionFixes(t *testing.T) {
 	uri := pathToURI(filepath.Join(t.TempDir(), "Foo.qml"))
-	h := newTestHandler(t, uri, "import QtQuick\nimport QtQml\n\nItem {\n\n    width: 1\n}\n")
+	h := newTestHandler(t, uri, "import QtQml\nimport QtQuick\n\nItem {\n\n    width: 1\n}\n")
 
 	kindsAt := func(line int) []string {
 		actions, err := h.CodeAction(context.Background(), &lsp.CodeActionParams{
@@ -441,5 +462,36 @@ func TestCodeActionOffersConventionFixes(t *testing.T) {
 	}
 	if got := kindsAt(1); !slices.Equal(got, want) {
 		t.Errorf("on the misplaced import: %v, want %v", got, want)
+	}
+}
+
+// The script reports the brace rules but its --fix leaves them alone.
+func TestCodeActionOffersOnlyBraceFixesBesideProjectScript(t *testing.T) {
+	proj := t.TempDir()
+	writeConventionsScript(t, proj, "#!/bin/sh\n")
+	uri := pathToURI(filepath.Join(proj, "Foo.qml"))
+	h := newTestHandler(t, uri, "import QtQml\nimport QtQuick\nItem {\n\n    width: 1\n\n}\n")
+	h.conventions = newConventionsRunner(nil)
+	h.conventions.SetRoots([]string{proj})
+
+	actions, err := h.CodeAction(context.Background(), &lsp.CodeActionParams{
+		TextDocument: lsp.TextDocumentIdentifier{URI: uri},
+		Range:        lsp.Range{Start: lsp.Position{Line: 3}, End: lsp.Position{Line: 3}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, a := range actions {
+		if a.Title != "Add id property" {
+			got = append(got, fmt.Sprintf("%s: %s (%d)", *a.Kind, a.Title, len(a.Edit.Changes[uri])))
+		}
+	}
+	want := []string{
+		"quickfix: Remove blank line after opening brace (1)",
+		"source.fixAll: Fix all convention violations (2)",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("actions = %v, want %v", got, want)
 	}
 }
