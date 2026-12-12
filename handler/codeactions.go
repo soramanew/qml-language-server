@@ -40,6 +40,10 @@ func (h *Handler) CodeAction(_ context.Context, params *lsp.CodeActionParams) ([
 		}
 		return true
 	})
+	// The fixes belong to the built-in check, which a project script replaces.
+	if h.conventions.findScript() == "" {
+		actions = append(actions, conventionActions(uri, h.conventionViolations(uriToPath(uri), doc), params.Range)...)
+	}
 	return actions, nil
 }
 
