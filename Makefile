@@ -1,7 +1,7 @@
 .PHONY: build test lint clean gen-grammar
 
 BINARY_NAME=lexim
-VERSION=$(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
+VERSION=$(shell printf "r%s.%s" "$$(git rev-list --count HEAD 2>/dev/null)" "$$(git rev-parse --short HEAD 2>/dev/null)" | grep -Ex "r[0-9]+\.[0-9a-f]+" || echo "dev")
 BUILD_FLAGS=-ldflags="-s -w -X main.version=$(VERSION)"
 
 build:
