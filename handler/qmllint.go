@@ -91,6 +91,20 @@ func detectQmllintBinary() string {
 	return ""
 }
 
+// QmllintVersion returns the `--version` line of the qmllint the server
+// would run, followed by its path.
+func QmllintVersion(ctx context.Context) (string, error) {
+	bin := detectQmllintBinary()
+	if bin == "" {
+		return "", errors.New("qmllint not found")
+	}
+	out, err := exec.CommandContext(ctx, bin, "--version").Output()
+	if err != nil {
+		return "", fmt.Errorf("%s --version: %w", bin, err)
+	}
+	return fmt.Sprintf("%s (%s)", strings.TrimSpace(string(out)), bin), nil
+}
+
 // Lint runs qmllint against the given source text and returns diagnostics for
 // every warning in its output. qmllint only accepts file paths (the `--json -`
 // flag writes the report to stdout — it does not mean "read source from

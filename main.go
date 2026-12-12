@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"time"
 
 	"lexim/handler"
 )
@@ -31,7 +32,7 @@ func main() {
 	case "check":
 		os.Exit(check(os.Args[2:]))
 	case "version", "--version":
-		fmt.Println("lexim", version)
+		printVersion()
 	case "help", "--help", "-h":
 		printUsage(os.Stdout)
 	default:
@@ -39,6 +40,18 @@ func main() {
 		printUsage(os.Stderr)
 		os.Exit(1)
 	}
+}
+
+func printVersion() {
+	fmt.Println("lexim", version)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	qmllint, err := handler.QmllintVersion(ctx)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Println(qmllint)
 }
 
 func printUsage(w io.Writer) {
