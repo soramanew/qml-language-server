@@ -75,10 +75,14 @@ func (c conventionsConfig) importGroup(module string) int {
 	return group
 }
 
-// compareImports orders two module names: by configured group, then
-// alphabetically (byte order, so capitalised modules come first).
+// compareImports orders two module names: by configured group, then less
+// nested first, then alphabetically (byte order, so capitalised modules come
+// first).
 func (c conventionsConfig) compareImports(a, b string) int {
 	if d := c.importGroup(a) - c.importGroup(b); d != 0 {
+		return d
+	}
+	if d := strings.Count(a, ".") - strings.Count(b, "."); d != 0 {
 		return d
 	}
 	return strings.Compare(a, b)
@@ -109,6 +113,7 @@ var sectionNames = [...]string{
 }
 
 const (
+	ruleLeadingBlank     = "leading-blank-line"
 	ruleFileStructure    = "file-structure"
 	ruleImportOrder      = "import-order"
 	ruleSectionOrder     = "section-order"
@@ -153,6 +158,7 @@ func checkConventions(root *gotreesitter.Node, lang *gotreesitter.Language, cont
 	if strings.Contains(string(content), "\r\n") {
 		c.eol = "\r\n"
 	}
+	c.checkLeadingBlank()
 	c.checkHeader(root)
 	walkTree(root, func(n *gotreesitter.Node) bool {
 		if n.Type(lang) == "ui_object_initializer" && !n.HasError() {
@@ -230,6 +236,16 @@ func (c *conventionsChecker) hasComment(n *gotreesitter.Node) bool {
 // `to`.
 func deleteRows(from, to int) *lsp.TextEdit {
 	return &lsp.TextEdit{Range: lsp.Range{Start: lsp.Position{Line: from}, End: lsp.Position{Line: to}}}
+}
+
+func (c *conventionsChecker) checkLeadingBlank() {
+	first := 0
+	for c.blank(first) {
+		first++
+	}
+	if first > 0 && first < len(c.lines) {
+		c.report(c.rowRange(0), ruleLeadingBlank, deleteRows(0, first), "no blank lines expected at start of file")
+	}
 }
 
 // checkHeader checks the pragma/import block: pragmas first, one blank line,
@@ -513,6 +529,7 @@ const codeActionSourceFixAll lsp.CodeActionKind = "source.fixAll"
 const organizeImportsTitle = "Organize imports"
 
 var conventionFixTitles = map[string]string{
+	ruleLeadingBlank:     "Remove leading blank lines",
 	ruleFileStructure:    organizeImportsTitle,
 	ruleImportOrder:      organizeImportsTitle,
 	ruleSectionSeparator: "Insert blank line between sections",

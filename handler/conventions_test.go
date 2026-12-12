@@ -122,6 +122,15 @@ func TestConventionsRules(t *testing.T) {
 		want   []string
 	}{
 		{
+			name:   "blank lines at start of file",
+			source: "\n\n// Doc.\nItem {}\n",
+			want:   []string{"1 leading-blank-line: no blank lines expected at start of file"},
+		},
+		{
+			name:   "blank file",
+			source: "\n\n",
+		},
+		{
 			name:   "pragma after import",
 			source: "import QtQuick\npragma Singleton\n\nItem {}\n",
 			want:   []string{"2 file-structure: pragmas should appear before imports"},
@@ -163,6 +172,11 @@ func TestConventionsRules(t *testing.T) {
 				"2 import-order: 'QtQuick' should appear before 'QtQuick.Controls'",
 				"4 import-order: 'Caelestia' should appear before 'QtQuick'",
 			},
+		},
+		{
+			name:   "less nested imports come first",
+			source: "import Quickshell.Wayland\nimport Quickshell.Services.UPower\nimport Zebra\n\nItem {}\n",
+			want:   []string{"3 import-order: 'Zebra' should appear before 'Quickshell.Services.UPower'"},
 		},
 		{
 			name:   "section order",
@@ -277,7 +291,9 @@ func TestLoadConventionsConfigSearchesUpward(t *testing.T) {
 }
 
 func TestConventionsFixes(t *testing.T) {
-	source := `import QtQuick.Controls
+	source := `
+
+import QtQuick.Controls
 
 
 import "b"
