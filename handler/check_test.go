@@ -106,3 +106,30 @@ func TestCheckSkipsGitIgnored(t *testing.T) {
 		t.Errorf("findings = %d, output:\n%swant:\n%s", findings, out.String(), want)
 	}
 }
+
+func TestCheckNoFiles(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "notes.txt"), "")
+
+	var out bytes.Buffer
+	if _, err := newCheckHandler().Check(context.Background(), root, []string{root}, &out); err == nil {
+		t.Error("expected an error when there is nothing to check")
+	}
+}
+
+func TestCheckFindsScriptUnderPath(t *testing.T) {
+	project := t.TempDir()
+	writeFile(t, filepath.Join(project, "Bad.qml"), "import QtQuick\n\nItem {\n\n    id: root\n}\n")
+	script := filepath.Join(project, "scripts", "qml-lint-conventions.py")
+	writeFile(t, script, "#!/bin/sh\nexit 0\n")
+	if err := os.Chmod(script, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// The silent script replaces the built-in check, which would report.
+	var out bytes.Buffer
+	findings, err := newCheckHandler().Check(context.Background(), t.TempDir(), []string{project}, &out)
+	if err != nil || findings != 0 {
+		t.Errorf("findings = %d, err = %v, output = %q", findings, err, out.String())
+	}
+}

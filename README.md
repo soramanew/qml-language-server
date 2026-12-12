@@ -170,7 +170,8 @@ ui/Bar.qml:4:1: warning: no blank line expected after opening brace
 | 1           | At least one finding, of any severity       |
 | 2           | The check could not run (no qmllint, etc.)  |
 
-Run it from the project root, since that is where `scripts/` is looked up.
+The project's `scripts/` are looked up in the working directory, then in
+each directory given. Finding no QML files at all is an error.
 `qmllint` is required: without Qt's tooling on the runner the check exits
 with status 2 rather than passing unchecked.
 

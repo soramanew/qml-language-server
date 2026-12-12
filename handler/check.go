@@ -20,7 +20,8 @@ import (
 
 // Check runs every diagnostic producer over the *.qml files under paths, the
 // batch counterpart of the rounds startDiagnostics runs per open document.
-// root is the workspace root, where the project scripts are looked up.
+// The project scripts are looked up under root, then under each directory
+// in paths.
 // Findings go to out as `path:line:col: severity: message [source/rule]`;
 // the count is returned so the caller can pick an exit status. A missing
 // qmllint is an error: skipping it would let a run pass unchecked.
@@ -28,15 +29,17 @@ func (h *Handler) Check(ctx context.Context, root string, paths []string, out io
 	if h.qmllint == nil {
 		return 0, errors.New("qmllint not found")
 	}
-	roots := []string{root}
-	h.workspace.setRoots(roots)
-	h.conventions.SetRoots(roots)
-	h.trscheck.SetRoots(roots)
-
-	files, err := qmlFiles(ctx, paths)
+	files, dirs, err := qmlFiles(ctx, paths)
 	if err != nil {
 		return 0, err
 	}
+	if len(files) == 0 {
+		return 0, errors.New("no QML files to check")
+	}
+	roots := append([]string{root}, dirs...)
+	h.workspace.setRoots(roots)
+	h.conventions.SetRoots(roots)
+	h.trscheck.SetRoots(roots)
 
 	results := make([][]lsp.Diagnostic, len(files))
 	errs := make([]error, len(files))
@@ -68,28 +71,29 @@ func (h *Handler) Check(ctx context.Context, root string, paths []string, out io
 // qmlFiles expands paths into the QML files to check. A file named
 // explicitly is taken as it is. A directory contributes what git would track
 // in it, so ignored build output stays out; outside a repository it is
-// walked instead. Hidden entries are skipped either way.
-func qmlFiles(ctx context.Context, paths []string) ([]string, error) {
-	var files []string
+// walked instead. Hidden entries are skipped either way. The directories
+// among paths are returned alongside.
+func qmlFiles(ctx context.Context, paths []string) (files, dirs []string, err error) {
 	for _, p := range paths {
 		info, err := os.Stat(p)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if !info.IsDir() {
 			files = append(files, p)
 			continue
 		}
+		dirs = append(dirs, p)
 		found, err := gitQMLFiles(ctx, p)
 		if err != nil {
 			found, err = walkQMLFiles(p)
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		files = append(files, found...)
 	}
-	return files, nil
+	return files, dirs, nil
 }
 
 // gitQMLFiles lists the tracked and untracked-but-not-ignored QML files
