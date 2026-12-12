@@ -66,28 +66,6 @@ func (s QMLSymbol) Render() string {
 	return b.String()
 }
 
-// CompletionItem builds a fully populated LSP completion item including docs.
-func (s QMLSymbol) CompletionItem() lsp.CompletionItem {
-	kind := s.Kind
-	item := lsp.CompletionItem{
-		Label:  s.Label,
-		Kind:   &kind,
-		Detail: s.Detail,
-		Documentation: &lsp.MarkupContent{
-			Kind:  lsp.Markdown,
-			Value: s.Render(),
-		},
-	}
-	if s.InsertText != "" {
-		item.InsertText = s.InsertText
-	}
-	if s.InsertSnippet || strings.Contains(s.InsertText, "${") {
-		fmtSnippet := lsp.InsertTextFormatSnippet
-		item.InsertTextFormat = &fmtSnippet
-	}
-	return item
-}
-
 // symbolRegistry is looked up by Label. ResolveCompletionItem uses this as a
 // fallback for clients that send us back items missing Documentation. The
 // workspace scanner writes to it concurrently, so access is synchronized.
@@ -109,31 +87,6 @@ func lookupSymbol(label string) (QMLSymbol, bool) {
 	defer registryMu.RUnlock()
 	s, ok := symbolRegistry[label]
 	return s, ok
-}
-
-func symbolsByCategory(cats ...string) []QMLSymbol {
-	want := make(map[string]struct{}, len(cats))
-	for _, c := range cats {
-		want[c] = struct{}{}
-	}
-	registryMu.RLock()
-	defer registryMu.RUnlock()
-	out := make([]QMLSymbol, 0, len(symbolRegistry))
-	for _, s := range symbolRegistry {
-		if _, ok := want[s.Category]; ok {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-func completionItemsByCategory(cats ...string) []lsp.CompletionItem {
-	syms := symbolsByCategory(cats...)
-	items := make([]lsp.CompletionItem, 0, len(syms))
-	for _, s := range syms {
-		items = append(items, s.CompletionItem())
-	}
-	return items
 }
 
 // init registers the registry entries that are *not* QML types or

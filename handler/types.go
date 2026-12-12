@@ -1,9 +1,7 @@
 package handler
 
-import "github.com/owenrumney/go-lsp/lsp"
-
 // QMLTypeInfo and PropertyInfo are thin views over the symbol registry kept
-// for readability at hover/completion call sites. The registry in registry.go
+// for readability at hover call sites. The registry in registry.go
 // is the canonical store; these structs only describe what callers look at.
 
 type QMLTypeInfo struct {
@@ -19,7 +17,6 @@ type PropertyInfo struct {
 
 func getTypeInfo(name string) (QMLTypeInfo, bool)      { return registryTypeInfo(name) }
 func getPropertyInfo(name string) (PropertyInfo, bool) { return registryPropertyInfo(name) }
-func getCompletionTypes() []lsp.CompletionItem         { return completionItemsByCategory("type") }
 
 // getLines splits text on '\n'. An empty trailing line is preserved so the
 // slice length tracks the 1-based line count.
