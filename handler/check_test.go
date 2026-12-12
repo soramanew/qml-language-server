@@ -1,0 +1,108 @@
+package handler
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// newCheckHandler stands `true` in for qmllint: it reports nothing, so the
+// findings are the built-in checks' alone whether or not Qt is installed.
+func newCheckHandler() *Handler {
+	h := New(nil)
+	h.qmllint = &qmllintRunner{binary: "true"}
+	return h
+}
+
+func TestCheckReportsFindings(t *testing.T) {
+	root := t.TempDir()
+	bad := filepath.Join(root, "ui", "Bad.qml")
+	writeFile(t, bad, "import QtQuick\n\nItem {\n\n    id: root\n}\n")
+	writeFile(t, filepath.Join(root, "Good.qml"), "import QtQuick\n\nItem {\n    id: root\n}\n")
+	writeFile(t, filepath.Join(root, ".cache", "Hidden.qml"), "\n\nItem {\n\n}\n")
+	writeFile(t, filepath.Join(root, "notes.txt"), "Item {\n\n}\n")
+
+	h := newCheckHandler()
+
+	var out bytes.Buffer
+	findings, err := h.Check(context.Background(), root, []string{root}, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := bad + ":4:1: warning: no blank line expected after opening brace [qml-conventions/blank-after-open-brace]\n"
+	if findings != 1 || out.String() != want {
+		t.Errorf("findings = %d, output:\n%swant:\n%s", findings, out.String(), want)
+	}
+}
+
+func TestCheckExplicitFile(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "Good.qml")
+	writeFile(t, file, "import QtQuick\n\nItem {\n    id: root\n}\n")
+
+	h := newCheckHandler()
+
+	var out bytes.Buffer
+	findings, err := h.Check(context.Background(), root, []string{file}, &out)
+	if err != nil || findings != 0 || out.Len() != 0 {
+		t.Errorf("findings = %d, err = %v, output = %q", findings, err, out.String())
+	}
+}
+
+func TestCheckMissingPath(t *testing.T) {
+	h := newCheckHandler()
+
+	var out bytes.Buffer
+	if _, err := h.Check(context.Background(), t.TempDir(), []string{"/nonexistent/x.qml"}, &out); err == nil {
+		t.Error("expected an error for a missing path")
+	}
+}
+
+func TestCheckRequiresQmllint(t *testing.T) {
+	h := New(nil)
+	h.qmllint = nil
+
+	var out bytes.Buffer
+	if _, err := h.Check(context.Background(), t.TempDir(), nil, &out); err == nil {
+		t.Error("expected an error when qmllint is unavailable")
+	}
+}
+
+func TestCheckSkipsGitIgnored(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	root := t.TempDir()
+	if out, err := exec.Command("git", "-C", root, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
+	}
+	const violating = "import QtQuick\n\nItem {\n\n    id: root\n}\n"
+	bad := filepath.Join(root, "ui", "Bad.qml")
+	writeFile(t, bad, violating)
+	writeFile(t, filepath.Join(root, "build", "Generated.qml"), violating)
+	writeFile(t, filepath.Join(root, ".cache", "Hidden.qml"), violating)
+	writeFile(t, filepath.Join(root, ".gitignore"), "build/\n")
+
+	var out bytes.Buffer
+	findings, err := newCheckHandler().Check(context.Background(), root, []string{root}, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := bad + ":4:1: warning: no blank line expected after opening brace [qml-conventions/blank-after-open-brace]\n"
+	if findings != 1 || out.String() != want {
+		t.Errorf("findings = %d, output:\n%swant:\n%s", findings, out.String(), want)
+	}
+}
