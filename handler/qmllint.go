@@ -172,10 +172,17 @@ func stageLintBuffer(path, source string) (string, func()) {
 	return tmp, func() { os.Remove(tmp) }
 }
 
+// qmllint cannot resolve Quickshell's PostReloadHook even though it loads fine
+// at runtime.
+const suppressedLintMessage = "PostReloadHook was not found. Did you add all imports and dependencies?"
+
 func diagnosticsFromReport(report *qmllintReport) []lsp.Diagnostic {
 	var diags []lsp.Diagnostic
 	for _, f := range report.Files {
 		for _, w := range f.Warnings {
+			if w.Message == suppressedLintMessage {
+				continue
+			}
 			diags = append(diags, warningToDiagnostic(w))
 		}
 	}
