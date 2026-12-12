@@ -55,21 +55,21 @@ func parseConventionsConfig(text string) conventionsConfig {
 	return cfg
 }
 
-// defaultImportOrder leads every file unless importOrder places these
-// modules itself.
+// defaultImportOrder applies when the config sets no importOrder; one that
+// does replaces it outright.
 var defaultImportOrder = []string{"QtQuick", "Qt*"}
 
-// importGroup ranks module by the importOrder pattern that best matches it.
-// Modules importOrder leaves out fall back to defaultImportOrder, ahead of
-// every listed group, and anything still unmatched sorts last.
+// importGroup ranks module by the pattern that best matches it; unmatched
+// modules sort after every listed group.
 func (c conventionsConfig) importGroup(module string) int {
-	if group, ok := matchImportOrder(c.importOrder, module); ok {
+	patterns := c.importOrder
+	if len(patterns) == 0 {
+		patterns = defaultImportOrder
+	}
+	if group, ok := matchImportOrder(patterns, module); ok {
 		return group
 	}
-	if group, ok := matchImportOrder(defaultImportOrder, module); ok {
-		return group - len(defaultImportOrder)
-	}
-	return len(c.importOrder)
+	return len(patterns)
 }
 
 // matchImportOrder returns the index of the pattern that best matches module.

@@ -268,18 +268,13 @@ func TestConventionsCustomImportOrder(t *testing.T) {
 	}
 }
 
-func TestConventionsQtLeadsUnlessConfigPlacesIt(t *testing.T) {
-	source := "import QtQuick\nimport QtCore\nimport qs.utils\nimport Zebra\n\nItem {}\n"
+func TestConventionsConfiguredImportOrderReplacesDefault(t *testing.T) {
+	source := "import qs.utils\nimport QtCore\nimport QtQuick\nimport Zebra\n\nItem {}\n"
 	if got := summarize(checkSource(t, source, conventionsConfig{importOrder: []string{"qs"}})); len(got) != 0 {
-		t.Errorf("Qt modules lost their lead:\n%s", strings.Join(got, "\n"))
+		t.Errorf("Qt modules kept their default lead:\n%s", strings.Join(got, "\n"))
 	}
-	got := summarize(checkSource(t, source, conventionsConfig{importOrder: []string{"qs", "Qt*"}}))
-	want := []string{
-		"2 import-order: 'QtCore' should appear before 'QtQuick'",
-		"3 import-order: 'qs.utils' should appear before 'QtCore'",
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+	if got := summarize(checkSource(t, source, conventionsConfig{})); len(got) == 0 {
+		t.Error("default order accepted qs ahead of Qt modules")
 	}
 }
 

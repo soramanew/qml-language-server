@@ -136,7 +136,8 @@ Imports are grouped in the listed order and sorted the same way within a
 group. An entry matches a module and its submodules (`QtQuick` covers
 `QtQuick.Controls`), or any module with that prefix when it ends in `*`. The
 longest match wins, unlisted modules go last, and a bare `*` entry places
-them elsewhere. `QtQuick` and `Qt*` still lead unless the list places them.
+them elsewhere. The list replaces the default order entirely, so `QtQuick`
+and `Qt*` lead only if it says so.
 
 A project that ships `scripts/qml-lint-conventions.py` is checked by that
 script instead. The two brace rules keep their quick fix there, since the
