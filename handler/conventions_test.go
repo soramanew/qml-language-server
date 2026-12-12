@@ -410,7 +410,8 @@ func producerMessages(h *Handler, path, source string) []string {
 	var out []string
 	for _, p := range h.diagProducers(pathToURI(path), path, source) {
 		if p.source == diagSourceConventions {
-			out = append(out, messages(p.check(context.Background()))...)
+			diags, _ := p.check(context.Background())
+			out = append(out, messages(diags)...)
 		}
 	}
 	return out

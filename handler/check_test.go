@@ -19,13 +19,21 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// newCheckHandler stands `true` in for qmllint: it reports nothing, so the
+// newCheckHandler stands a script in for qmllint that prints report, so the
 // findings are the built-in checks' alone whether or not Qt is installed.
-func newCheckHandler() *Handler {
+func newCheckHandler(t *testing.T, report string) *Handler {
+	t.Helper()
+	fake := filepath.Join(t.TempDir(), "qmllint")
+	writeFile(t, fake, "#!/bin/sh\nprintf '%s' '"+report+"'\n")
+	if err := os.Chmod(fake, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	h := New(nil)
-	h.qmllint = &qmllintRunner{binary: "true"}
+	h.qmllint = &qmllintRunner{binary: fake}
 	return h
 }
+
+const emptyLintReport = `{"files":[]}`
 
 func TestCheckReportsFindings(t *testing.T) {
 	root := t.TempDir()
@@ -35,7 +43,7 @@ func TestCheckReportsFindings(t *testing.T) {
 	writeFile(t, filepath.Join(root, ".cache", "Hidden.qml"), "\n\nItem {\n\n}\n")
 	writeFile(t, filepath.Join(root, "notes.txt"), "Item {\n\n}\n")
 
-	h := newCheckHandler()
+	h := newCheckHandler(t, emptyLintReport)
 
 	var out bytes.Buffer
 	findings, err := h.Check(context.Background(), root, []string{root}, &out)
@@ -53,7 +61,7 @@ func TestCheckExplicitFile(t *testing.T) {
 	file := filepath.Join(root, "Good.qml")
 	writeFile(t, file, "import QtQuick\n\nItem {\n    id: root\n}\n")
 
-	h := newCheckHandler()
+	h := newCheckHandler(t, emptyLintReport)
 
 	var out bytes.Buffer
 	findings, err := h.Check(context.Background(), root, []string{file}, &out)
@@ -63,7 +71,7 @@ func TestCheckExplicitFile(t *testing.T) {
 }
 
 func TestCheckMissingPath(t *testing.T) {
-	h := newCheckHandler()
+	h := newCheckHandler(t, emptyLintReport)
 
 	var out bytes.Buffer
 	if _, err := h.Check(context.Background(), t.TempDir(), []string{"/nonexistent/x.qml"}, &out); err == nil {
@@ -97,7 +105,7 @@ func TestCheckSkipsGitIgnored(t *testing.T) {
 	writeFile(t, filepath.Join(root, ".gitignore"), "build/\n")
 
 	var out bytes.Buffer
-	findings, err := newCheckHandler().Check(context.Background(), root, []string{root}, &out)
+	findings, err := newCheckHandler(t, emptyLintReport).Check(context.Background(), root, []string{root}, &out)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +120,7 @@ func TestCheckNoFiles(t *testing.T) {
 	writeFile(t, filepath.Join(root, "notes.txt"), "")
 
 	var out bytes.Buffer
-	if _, err := newCheckHandler().Check(context.Background(), root, []string{root}, &out); err == nil {
+	if _, err := newCheckHandler(t, emptyLintReport).Check(context.Background(), root, []string{root}, &out); err == nil {
 		t.Error("expected an error when there is nothing to check")
 	}
 }
@@ -128,8 +136,20 @@ func TestCheckFindsScriptUnderPath(t *testing.T) {
 
 	// The silent script replaces the built-in check, which would report.
 	var out bytes.Buffer
-	findings, err := newCheckHandler().Check(context.Background(), t.TempDir(), []string{project}, &out)
+	findings, err := newCheckHandler(t, emptyLintReport).Check(context.Background(), t.TempDir(), []string{project}, &out)
 	if err != nil || findings != 0 {
 		t.Errorf("findings = %d, err = %v, output = %q", findings, err, out.String())
+	}
+}
+
+func TestCheckFailsWhenQmllintFails(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "Good.qml"), "import QtQuick\n\nItem {\n    id: root\n}\n")
+
+	for _, report := range []string{"", "Segmentation fault"} {
+		var out bytes.Buffer
+		if _, err := newCheckHandler(t, report).Check(context.Background(), root, []string{root}, &out); err == nil {
+			t.Errorf("report %q: expected an error", report)
+		}
 	}
 }

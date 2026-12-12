@@ -172,8 +172,8 @@ ui/Bar.qml:4:1: warning: no blank line expected after opening brace
 
 The project's `scripts/` are looked up in the working directory, then in
 each directory given. Finding no QML files at all is an error.
-`qmllint` is required: without Qt's tooling on the runner the check exits
-with status 2 rather than passing unchecked.
+`qmllint` is required: if it is missing, or crashes on a file, the check
+exits with status 2 rather than passing unchecked.
 
 `lexim version` prints the version and `lexim help` lists the commands. With
 no command, `lexim` runs the language server; an unknown command prints the

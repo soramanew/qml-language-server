@@ -151,8 +151,8 @@ func walkQMLFiles(dir string) ([]string, error) {
 }
 
 // checkFile runs the producers over one file and returns their findings in
-// position order. A producer that runs out of time is an error rather than
-// an empty result, which would read as a pass.
+// position order. A producer that fails or runs out of time is an error
+// rather than an empty result, which would read as a pass.
 func (h *Handler) checkFile(ctx context.Context, file string) ([]lsp.Diagnostic, error) {
 	content, err := os.ReadFile(file)
 	if err != nil {
@@ -170,10 +170,14 @@ func (h *Handler) checkFile(ctx context.Context, file string) ([]lsp.Diagnostic,
 		wg.Go(func() {
 			checkCtx, cancel := context.WithTimeout(ctx, p.timeout)
 			defer cancel()
-			results[i] = p.check(checkCtx)
-			if err := checkCtx.Err(); err != nil {
+			diags, err := p.check(checkCtx)
+			if err == nil {
+				err = checkCtx.Err()
+			}
+			if err != nil {
 				errs[i] = fmt.Errorf("%s: %s: %w", file, p.source, err)
 			}
+			results[i] = diags
 		})
 	}
 	wg.Wait()

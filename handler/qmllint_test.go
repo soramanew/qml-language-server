@@ -223,7 +223,7 @@ func TestQmllintRunnerEndToEnd(t *testing.T) {
 	bufSrc := "import QtQuick\n\nRectangle {\n    width: 100\n    height: \"not a number\"\n}\n"
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	diags := runner.Lint(ctx, path, bufSrc, nil)
+	diags, _ := runner.Lint(ctx, path, bufSrc, nil)
 	if len(diags) == 0 {
 		// Qt5 qmllint-only environment would have been rejected at
 		// detectQmllintBinary, but if the detected binary lacks the Qt6 type
