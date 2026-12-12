@@ -25,6 +25,7 @@ Commands:
 func main() {
 	if len(os.Args) < 2 {
 		serve()
+		return
 	}
 	switch os.Args[1] {
 	case "check":
