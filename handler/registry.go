@@ -66,28 +66,6 @@ func (s QMLSymbol) Render() string {
 	return b.String()
 }
 
-// CompletionItem builds a fully populated LSP completion item including docs.
-func (s QMLSymbol) CompletionItem() lsp.CompletionItem {
-	kind := s.Kind
-	item := lsp.CompletionItem{
-		Label:  s.Label,
-		Kind:   &kind,
-		Detail: s.Detail,
-		Documentation: &lsp.MarkupContent{
-			Kind:  lsp.Markdown,
-			Value: s.Render(),
-		},
-	}
-	if s.InsertText != "" {
-		item.InsertText = s.InsertText
-	}
-	if s.InsertSnippet || strings.Contains(s.InsertText, "${") {
-		fmtSnippet := lsp.InsertTextFormatSnippet
-		item.InsertTextFormat = &fmtSnippet
-	}
-	return item
-}
-
 // symbolRegistry is looked up by Label. ResolveCompletionItem uses this as a
 // fallback for clients that send us back items missing Documentation. The
 // workspace scanner writes to it concurrently, so access is synchronized.

@@ -1,7 +1,7 @@
 package handler
 
 // QMLTypeInfo and PropertyInfo are thin views over the symbol registry kept
-// for readability at hover/completion call sites. The registry in registry.go
+// for readability at hover call sites. The registry in registry.go
 // is the canonical store; these structs only describe what callers look at.
 
 type QMLTypeInfo struct {
