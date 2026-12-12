@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"slices"
 
 	"github.com/odvcencio/gotreesitter"
 	"github.com/owenrumney/go-lsp/lsp"
@@ -41,15 +40,7 @@ func (h *Handler) CodeAction(_ context.Context, params *lsp.CodeActionParams) ([
 		}
 		return true
 	})
-	violations := h.conventionViolations(uriToPath(uri), doc)
-	// A project script reports by its own rules and fixes most of them on
-	// save; only the brace rules, which it cannot fix, are ours to offer.
-	if h.conventions.findScript() != "" {
-		violations = slices.DeleteFunc(violations, func(v conventionViolation) bool {
-			return v.rule != ruleBlankAfterOpen && v.rule != ruleBlankBeforeClose
-		})
-	}
-	actions = append(actions, conventionActions(uri, violations, params.Range)...)
+	actions = append(actions, conventionActions(uri, h.fixableViolations(uriToPath(uri), doc), params.Range)...)
 	return actions, nil
 }
 

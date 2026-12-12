@@ -117,9 +117,10 @@ and violations show up as `qml-conventions` warnings:
 | `blank-after-open-brace`    | No blank line right after `{`                 |
 | `blank-before-close-brace`  | No blank line right before `}`                |
 
-Everything except `section-order` has a quick fix. The import block is also
-offered as `source.organizeImports`, and all fixes together as
-`source.fixAll`, so an editor can apply them on save.
+Everything except `section-order` has a quick fix, and formatting the
+document applies them all, except for the import block (`file-structure` and
+`import-order`). That one is offered as `source.organizeImports`. All fixes
+together are also available as `source.fixAll`.
 
 Imports are expected with `QtQuick` modules first, other `Qt*` modules
 next, then everything else. Within each of those, less nested modules come

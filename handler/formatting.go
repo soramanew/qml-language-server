@@ -6,21 +6,23 @@ import (
 	"github.com/owenrumney/go-lsp/lsp"
 )
 
-// Formatting proxies to Qt's qmlformat. We never format in-process —
-// qmlformat is the single source of truth so the output matches
-// `qmlformat` on the command line exactly. When qmlformat isn't installed
-// the capability is omitted from the Initialize response and the handler
-// returns no edits.
+// Formatting runs Qt's qmlformat, then applies the conventions fixes to its
+// output. qmlformat stays the source of truth for layout — its output matches
+// the command line exactly — and the conventions fixes only add or remove
+// blank lines. Without qmlformat, or when it fails, they apply to the buffer
+// as it is.
 func (h *Handler) Formatting(ctx context.Context, params *lsp.DocumentFormattingParams) ([]lsp.TextEdit, error) {
-	doc, ok := h.getDocument(params.TextDocument.URI)
+	uri := params.TextDocument.URI
+	doc, ok := h.getDocument(uri)
 	if !ok {
 		return nil, nil
 	}
-	if h.qmlformat == nil {
-		return []lsp.TextEdit{}, nil
+	formatted := doc
+	if out, err := h.qmlformat.Format(ctx, doc); err == nil && out != "" {
+		formatted = out
 	}
-	formatted, err := h.qmlformat.Format(ctx, doc)
-	if err != nil || formatted == "" || formatted == doc {
+	formatted = h.formatConventions(uriToPath(uri), formatted)
+	if formatted == doc {
 		return []lsp.TextEdit{}, nil
 	}
 	return []lsp.TextEdit{{

@@ -201,8 +201,8 @@ func (h *Handler) Initialize(_ context.Context, params *lsp.InitializeParams) (*
 			},
 			FoldingRangeProvider:            boolPtr(true),
 			WorkspaceSymbolProvider:         boolPtr(true),
-			DocumentFormattingProvider:      boolPtrIf(h.qmlformat != nil),
-			DocumentRangeFormattingProvider: boolPtrIf(h.qmlformat != nil),
+			DocumentFormattingProvider:      boolPtrIf(h.qmlformat != nil || h.parser != nil),
+			DocumentRangeFormattingProvider: boolPtrIf(h.qmlformat != nil || h.parser != nil),
 			DocumentLinkProvider:            &lsp.DocumentLinkOptions{},
 		},
 		ServerInfo: &lsp.ServerInfo{

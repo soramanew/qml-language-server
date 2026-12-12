@@ -530,16 +530,57 @@ func violationDiagnostics(violations []conventionViolation) []lsp.Diagnostic {
 	return diags
 }
 
-// conventionViolations checks source, the buffer of the file at path. It
-// parses its own tree: the cached one may belong to a newer or older buffer,
-// and its positions would then index past the end of this one.
+// conventionViolations checks source, the buffer of the file at path, and
+// returns the violations whose fixes are this server's to offer. It parses its
+// own tree: the cached one may belong to a newer or older buffer, and its
+// positions would then index past the end of this one.
 func (h *Handler) conventionViolations(path, source string) []conventionViolation {
+	if h.parser == nil {
+		return nil
+	}
 	content := []byte(source)
 	tree := h.parser.ParseDetached(content)
 	if tree == nil {
 		return nil
 	}
 	return checkConventions(tree.RootNode(), h.parser.Language(), content, loadConventionsConfig(path))
+}
+
+// fixableViolations narrows conventionViolations to the fixes this server
+// owns. A project script reports by its own rules and fixes most of them on
+// save; only the brace rules, which it cannot fix, are left for us.
+func (h *Handler) fixableViolations(path, source string) []conventionViolation {
+	violations := h.conventionViolations(path, source)
+	if h.conventions.findScript() == "" {
+		return violations
+	}
+	return slices.DeleteFunc(violations, func(v conventionViolation) bool {
+		return v.rule != ruleBlankAfterOpen && v.rule != ruleBlankBeforeClose
+	})
+}
+
+// formatConventions applies every fix except the import-block rewrite, which
+// stays an explicit organize-imports action.
+func (h *Handler) formatConventions(path, source string) string {
+	var edits []*lsp.TextEdit
+	for _, v := range h.fixableViolations(path, source) {
+		if v.fix != nil && conventionFixTitles[v.rule] != organizeImportsTitle {
+			edits = append(edits, v.fix)
+		}
+	}
+	// Last edit first, so earlier positions stay valid.
+	slices.SortFunc(edits, func(a, b *lsp.TextEdit) int {
+		if d := b.Range.Start.Line - a.Range.Start.Line; d != 0 {
+			return d
+		}
+		return b.Range.Start.Character - a.Range.Start.Character
+	})
+	content := []byte(source)
+	for _, e := range edits {
+		start, end := positionToByte(content, e.Range.Start), positionToByte(content, e.Range.End)
+		content = slices.Concat(content[:start], []byte(e.NewText), content[end:])
+	}
+	return string(content)
 }
 
 // codeActionSourceFixAll is the kind editors request to fix a file on save.
