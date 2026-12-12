@@ -1,4 +1,4 @@
-module qml-language-server
+module lexim
 
 go 1.25
 

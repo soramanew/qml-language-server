@@ -15,7 +15,7 @@
       {
         packages = {
           default = pkgs.buildGoModule {
-            pname = "qml-language-server";
+            pname = "lexim";
             inherit version;
             src = self;
 
@@ -31,7 +31,7 @@
               homepage = "https://github.com/cushycush/qml-language-server";
               license = licenses.mit;
               maintainers = [ ];
-              mainProgram = "qml-language-server";
+              mainProgram = "lexim";
             };
           };
         };

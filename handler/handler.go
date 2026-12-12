@@ -206,7 +206,7 @@ func (h *Handler) Initialize(_ context.Context, params *lsp.InitializeParams) (*
 			DocumentLinkProvider:            &lsp.DocumentLinkOptions{},
 		},
 		ServerInfo: &lsp.ServerInfo{
-			Name:    "qml-language-server",
+			Name:    "lexim",
 			Version: "0.1.0",
 		},
 	}, nil

@@ -5,7 +5,7 @@ import (
 	"log"
 	"os"
 
-	"qml-language-server/handler"
+	"lexim/handler"
 )
 
 func main() {

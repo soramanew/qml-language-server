@@ -1,6 +1,6 @@
 .PHONY: build test lint clean docker docker-run gen-grammar
 
-BINARY_NAME=qml-language-server
+BINARY_NAME=lexim
 VERSION=$(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 BUILD_FLAGS=-ldflags="-s -w -X main.version=$(VERSION)"
 
