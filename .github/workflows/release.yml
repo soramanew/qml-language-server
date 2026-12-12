@@ -45,7 +45,7 @@ jobs:
             EXTENSION=".exe"
           fi
           NAME="lexim-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}${EXTENSION}"
-          go build -ldflags="-s -w" -o "${NAME}" .
+          go build -ldflags="-s -w -X main.version=${VERSION}" -o "${NAME}" .
 
       - name: Create ZIP archive
         env:

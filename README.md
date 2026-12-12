@@ -174,6 +174,10 @@ Run it from the project root, since that is where `scripts/` is looked up.
 `qmllint` is required: without Qt's tooling on the runner the check exits
 with status 2 rather than passing unchecked.
 
+`lexim version` prints the version and `lexim help` lists the commands. With
+no command, `lexim` runs the language server; an unknown command prints the
+help and exits with status 1.
+
 ## Development
 
 ```bash
