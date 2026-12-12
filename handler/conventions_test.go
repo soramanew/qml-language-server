@@ -227,6 +227,10 @@ func TestConventionsRules(t *testing.T) {
 			},
 		},
 		{
+			name:   "string and template contents are not structure",
+			source: "Item {\n    property string a: `{\n\n}\nimport x\n    id: y\n\n`\n\n    width: 1\n    text: \"} {\"\n}\n",
+		},
+		{
 			name:   "object with a syntax error is skipped",
 			source: "Item {\n    Item {}\n    width: 1 +\n}\n",
 		},
@@ -304,6 +308,9 @@ func TestLoadConventionsConfigSearchesUpward(t *testing.T) {
 	if got := loadConventionsConfig(""); got.importOrder != nil {
 		t.Errorf("pathless buffer got a config: %v", got.importOrder)
 	}
+	if got := loadConventionsConfig("Untitled-1.qml"); got.importOrder != nil {
+		t.Errorf("relative path got a config: %v", got.importOrder)
+	}
 }
 
 func TestConventionsFixes(t *testing.T) {
@@ -363,12 +370,12 @@ Item {
 
 // A client applies fix-all as one WorkspaceEdit, which must not overlap.
 func TestConventionsFixAllEditsAreDisjoint(t *testing.T) {
-	source := "import QtQuick\nimport QtQml\nItem {\n\n    id: a\n    width: 1\n    Item {\n\n    }\n\n}\n"
+	source := "\n\nimport QtQuick\nimport QtQml\nItem {\n\n    id: a\n    width: 1\n    Item {\n\n    }\n\n}\n"
 	uri := lsp.DocumentURI("file:///Foo.qml")
 	actions := conventionActions(uri, checkSource(t, source, conventionsConfig{}), lsp.Range{})
 	edits := actions[len(actions)-1].Edit.Changes[uri]
-	if *actions[len(actions)-1].Kind != codeActionSourceFixAll || len(edits) != 6 {
-		t.Fatalf("fix-all carries %d edits, want 6", len(edits))
+	if *actions[len(actions)-1].Kind != codeActionSourceFixAll || len(edits) != 7 {
+		t.Fatalf("fix-all carries %d edits, want 7", len(edits))
 	}
 	content := []byte(source)
 	slices.SortFunc(edits, func(a, b lsp.TextEdit) int {
@@ -378,6 +385,14 @@ func TestConventionsFixAllEditsAreDisjoint(t *testing.T) {
 		if positionToByte(content, edits[i-1].Range.End) > positionToByte(content, edits[i].Range.Start) {
 			t.Errorf("edits overlap: %+v and %+v", edits[i-1].Range, edits[i].Range)
 		}
+	}
+}
+
+func TestConventionsHeaderRewriteKeepsNoIndent(t *testing.T) {
+	source := "  import B\n  import A\nItem{}\n"
+	want := "import A\nimport B\n\nItem{}\n"
+	if got := applyFixes(source, checkSource(t, source, conventionsConfig{})); got != want {
+		t.Errorf("fixed to %q, want %q", got, want)
 	}
 }
 

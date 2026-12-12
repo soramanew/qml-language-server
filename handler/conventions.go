@@ -26,7 +26,7 @@ type conventionsConfig struct {
 // loadConventionsConfig reads the nearest .qmlconventions.ini at or above
 // filePath's directory. No file, or an unreadable one, is the zero config.
 func loadConventionsConfig(filePath string) conventionsConfig {
-	if filePath == "" {
+	if !filepath.IsAbs(filePath) {
 		return conventionsConfig{}
 	}
 	for dir := filepath.Dir(filePath); ; dir = filepath.Dir(dir) {
@@ -410,13 +410,14 @@ func (c *conventionsChecker) headerFix(pragmas, imports []*gotreesitter.Node, fi
 	}
 	fixed := strings.Join(blocks, c.eol+c.eol) + c.eol + c.eol
 
+	start := first.StartByte() - first.StartPoint().Column
 	end := content.StartByte() - content.StartPoint().Column
-	if fixed == string(c.content[first.StartByte():end]) {
+	if fixed == string(c.content[start:end]) {
 		return nil
 	}
 	return &lsp.TextEdit{
 		Range: lsp.Range{
-			Start: lsp.Position{Line: int(first.StartPoint().Row), Character: int(first.StartPoint().Column)},
+			Start: lsp.Position{Line: int(first.StartPoint().Row)},
 			End:   lsp.Position{Line: int(content.StartPoint().Row)},
 		},
 		NewText: fixed,
