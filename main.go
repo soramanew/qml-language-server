@@ -77,6 +77,7 @@ func check(args []string) int {
 	}
 	ini := flags.String("qmlls-ini", "", "use this `file` instead of discovering .qmlls.ini per source")
 	bare := flags.Bool("bare", false, "skip qmllint's default import directories")
+	flags.BoolVar(bare, "b", false, "alias for --bare")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0

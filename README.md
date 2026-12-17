@@ -162,7 +162,7 @@ Use `--qmlls-ini FILE` to supply one generated configuration for all files.
 Relative paths in `buildDir` and `importPaths` resolve from the directory
 containing the configuration. Lexim discovers it per source file by default.
 
-`--bare` disables qmllint's default import directories so an installed
+`--bare` (or `-b`) disables qmllint's default import directories so an installed
 module cannot take precedence over a local build. Include the Qt QML
 directory in `importPaths` after the project's modules when using this flag.
 

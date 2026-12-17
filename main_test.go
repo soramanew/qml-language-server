@@ -37,6 +37,7 @@ echo '{"files":[]}'
 		want []string
 	}{
 		{nil, defaults},
+		{[]string{"-b"}, append([]string{"--bare"}, defaults...)},
 		{[]string{"--bare"}, append([]string{"--bare"}, defaults...)},
 		{[]string{"--qmlls-ini", "generated/.qmlls.ini"}, override},
 		{[]string{"--bare", "--qmlls-ini", "generated/.qmlls.ini"}, append([]string{"--bare"}, override...)},
