@@ -45,6 +45,33 @@ type qmllintReport struct {
 type qmllintRunner struct {
 	binary string
 	logger *slog.Logger
+	bare bool
+	importPaths []string
+}
+
+// ConfigureQmllint sets import options before running checks. An explicit
+// ini applies to every input file, regardless of its workspace root.
+func (h *Handler) ConfigureQmllint(iniPath string, bare bool) error {
+	if h.qmllint == nil {
+		return errors.New("qmllint not found")
+	}
+	var paths []string
+	if iniPath != "" {
+		abs, err := filepath.Abs(iniPath)
+		if err != nil {
+			return err
+		}
+		paths, err = parseIniPaths(abs)
+		if err != nil {
+			return err
+		}
+		if len(paths) == 0 {
+			return fmt.Errorf("%s: no buildDir or importPaths", iniPath)
+		}
+	}
+	h.qmllint.importPaths = paths
+	h.qmllint.bare = bare
+	return nil
 }
 
 // newQmllintRunner searches $PATH plus well-known Qt install locations for a
@@ -130,8 +157,11 @@ func (r *qmllintRunner) Lint(ctx context.Context, path, source string, importPat
 	}
 	lintPath, cleanup := stageLintBuffer(path, source)
 	defer cleanup()
-	args := make([]string, 0, 3+2*len(importPaths))
+	args := make([]string, 0, 4+2*len(importPaths))
 	args = append(args, "--json", "-")
+	if r.bare {
+		args = append(args, "--bare")
+	}
 	for _, p := range importPaths {
 		if p == "" {
 			continue
@@ -264,8 +294,11 @@ func warningToDiagnostic(w qmllintWarning) lsp.Diagnostic {
 // the known workspace roots if the walk finds nothing. Relative entries in
 // the ini are resolved against the ini's directory, matching Qt qmlls.
 func (h *Handler) lintImportPaths(filePath string) []string {
+	if h != nil && h.qmllint != nil && h.qmllint.importPaths != nil {
+		return h.qmllint.importPaths
+	}
 	if iniPath := findIniUpward(filePath); iniPath != "" {
-		if paths := parseIniPaths(iniPath); paths != nil {
+		if paths, _ := parseIniPaths(iniPath); paths != nil {
 			return paths
 		}
 	}
@@ -277,7 +310,7 @@ func (h *Handler) lintImportPaths(filePath string) []string {
 	h.workspace.mu.RUnlock()
 	for _, root := range roots {
 		iniPath := filepath.Join(root, ".qmlls.ini")
-		if paths := parseIniPaths(iniPath); paths != nil {
+		if paths, _ := parseIniPaths(iniPath); paths != nil {
 			return paths
 		}
 	}
@@ -305,15 +338,11 @@ func findIniUpward(filePath string) string {
 	}
 }
 
-// parseIniPaths parses an ini file and returns its resolved import paths, or
-// nil if the file is missing/unreadable/empty of import-related keys.
-func parseIniPaths(iniPath string) []string {
+// parseIniPaths resolves the build directory and imports relative to the ini.
+func parseIniPaths(iniPath string) ([]string, error) {
 	cfg, err := ParseQMLLSIni(iniPath)
-	if err != nil || cfg == nil {
-		return nil
-	}
-	if cfg.BuildDir == "" && len(cfg.ImportPaths) == 0 {
-		return nil
+	if err != nil {
+		return nil, err
 	}
 	iniDir := filepath.Dir(iniPath)
 	var paths []string
@@ -323,7 +352,7 @@ func parseIniPaths(iniPath string) []string {
 	for _, p := range cfg.ImportPaths {
 		paths = append(paths, resolveIniPath(iniDir, p))
 	}
-	return paths
+	return paths, nil
 }
 
 func resolveIniPath(base, p string) string {

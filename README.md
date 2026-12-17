@@ -146,7 +146,7 @@ script reports them but cannot fix them.
 
 ## Command Line and CI
 
-`lexim check [paths...]` runs the same checks as the editor (qmllint, the
+`lexim check [options] [paths...]` runs the same checks as the editor (qmllint, the
 conventions check and the project's translation script) over every `*.qml`
 file under the given paths, or the working directory when none are given.
 Inside a git repository, files git ignores (a `build/` directory, say) are
@@ -155,7 +155,16 @@ left out, unless named explicitly. Hidden directories are always skipped.
 ```bash
 lexim check            # the whole project
 lexim check ui Main.qml
+lexim check --qmlls-ini build/.qmlls.ini --bare ui
 ```
+
+Use `--qmlls-ini FILE` to supply one generated configuration for all files.
+Relative paths in `buildDir` and `importPaths` resolve from the directory
+containing the configuration. Lexim discovers it per source file by default.
+
+`--bare` (or `-b`) disables qmllint's default import directories so an installed
+module cannot take precedence over a local build. Include the Qt QML
+directory in `importPaths` after the project's modules when using this flag.
 
 Findings are printed one per line (wrapped here):
 
